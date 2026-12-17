@@ -69,7 +69,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
     <div class="wait" id="wait"></div>
   </div>
   <a class="tt" href="https://www.tiktok.com/@bongballs" target="_blank" rel="noopener">More duels on TikTok <b>@bongballs</b></a>
-  <span class="ver">v1.9</span>
+  <span class="ver">v2.0</span>
 </section>
 
 <style>
@@ -90,6 +90,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 body.live .vote{display:flex}
 .vote b{width:clamp(42px,13vw,58px);height:clamp(42px,13vw,58px);border-radius:12px;border:3px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:clamp(28px,9vw,40px);font-weight:900;color:#fff;background:#04050a;box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent)}
 .vote span{font-size:clamp(10px,3vw,13px);font-weight:900;color:var(--c);letter-spacing:.4px;white-space:nowrap}
+#setup.shuf .side{filter:blur(.6px) brightness(1.15)}
+#setup.shuf #sq,#setup.shuf #info{opacity:.75}
+#sides.pop .side{animation:bpop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bpop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}
 #res .wl{display:none}
 body.live #res .wl{display:inline-flex;align-items:center;justify-content:center;vertical-align:.08em;margin-left:.3em;width:1.15em;height:1.15em;border:.08em solid var(--c);border-radius:.18em;font-size:.95em;line-height:1;color:var(--c)}
 .head .vt{display:none}
@@ -280,10 +284,27 @@ function newDuel(rnd,daily){rnd=rnd||Math.random;if(D&&D.mode)D=null;
   sides.forEach((s,i)=>{s.color=col[i];s.label=ballsTxt(s.start);s.rule=ruleTxt(s.mult)});
   const hp=Array.from({length:n},(_,k)=>Math.max(1,Math.round(H*grow**k)));
   D={sides,n,grow,hp,G,pick:-1,bet:0,frac:.25,daily:!!daily,k:sides.length,q:sides.map(shortTxt).join(' OR ')+'?'};
-  renderSetup();
+  if(save.live){audio();if(ac&&ac.state==='suspended')ac.resume();shuffle()}else{SH=null;renderSetup()}
 }
 const betOf=f=>Math.max(1,Math.min(save.coins,f===1?save.coins:Math.max(1,Math.round(save.coins*f/10)*10)));
-function renderSetup(){
+let SH=null;
+function renderSetup(){if(SH){const r=D;D=SH.fake;try{renderSetup0()}finally{D=r}const b=$('startBtn');b.disabled=true;b.textContent='SHUFFLING…';$('setup').classList.add('shuf')}else{$('setup').classList.remove('shuf');renderSetup0()}}
+function fakeDuel(){const k=Math.random()<.4?3:2,pal=k>2?COLORS3:COLORS,col=pal[Math.floor(Math.random()*pal.length)];
+  const ST=[1,1,1,2,5,10,20,50,100,500,1000,5000,10000,50000,100000,1000000,50000000,1000000000];
+  const sides=Array.from({length:k},(_,i)=>{const m=Math.random()<.4?1:2+Math.floor(Math.random()*9),st=m===1?ST[3+Math.floor(Math.random()*(ST.length-3))]:ST[Math.floor(Math.random()*6)];return{start:st,mult:m,color:col[i],label:ballsTxt(st),rule:ruleTxt(m)}});
+  const n=6+Math.floor(Math.random()*10),h=[1,5,10,25,100][Math.floor(Math.random()*5)];
+  return{...D,sides,k,n,hp:Array.from({length:n},(_,i)=>Math.round(h*(2+Math.random()*3)**i)),pick:-1,q:sides.map(shortTxt).join(' OR ')+'?'}}
+function shuffle(){
+  if(SH)clearTimeout(SH.t);const tok={};SH={fake:fakeDuel(),tok};const T0=performance.now(),DUR=3000;
+  const step=()=>{if(!SH||SH.tok!==tok)return;const el=performance.now()-T0;
+    if(el>=DUR||(el>200&&!$('setup').classList.contains('on'))){SH=null;renderSetup();if($('setup').classList.contains('on'))reveal();return}
+    SH.fake=fakeDuel();renderSetup();const p=el/DUR;
+    if(ac&&save.snd&&BUF.tap)play('tap',.55,1.7-p*.8);
+    SH.t=setTimeout(step,45+Math.round(230*p*p))};
+  step()}
+function reveal(){const sd=$('sides');sd.classList.remove('pop');void sd.offsetWidth;sd.classList.add('pop');
+  if(!ac||!save.snd)return;const t=ac.currentTime;[784,988,1319].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.07);g.gain.linearRampToValueAtTime(.22,t+i*.07+.01);g.gain.exponentialRampToValueAtTime(.001,t+i*.07+.45);o.connect(g).connect(master);o.start(t+i*.07);o.stop(t+i*.07+.5)})}
+function renderSetup0(){
   $('duelNo').textContent=D.daily?'DUEL OF THE DAY':'DUEL #'+(save.played+1);$('sq').textContent=D.q;fitTitle($('sq'),30);
   const box=$('sides');box.style.setProperty('--k',D.k);
   box.innerHTML=D.sides.map((s,i)=>`<button class="side ${D.pick===i?'sel':''}" data-i="${i}" style="--c:${s.color}"><span class="vote" aria-hidden="true"><b>${"ABC"[i]}</b><span>TYPE ${"ABC"[i]} IN CHAT</span></span><span class="yb">YOUR BET</span><span class="n">${fmtFull(s.start)}</span><span class="u">${s.start===1?'BALL':'BALLS'}</span><span class="r glow">${s.rule}</span></button>`).join('');
@@ -296,14 +317,14 @@ function renderSetup(){
   b.textContent=save.coins<1?'NO COINS LEFT':D.pick<0?'CHOOSE A SIDE':(D.frac===1?'ALL IN · ':'BET ')+fmtFull(betOf(D.frac));
   coinUI();
 }
-$('sides').onclick=e=>{const b=e.target.closest('.side');if(!b)return;D.pick=+b.dataset.i;audio();if(ac&&ac.state==='suspended')ac.resume();tick(.2,2400);say(D.pick);renderSetup()};
+$('sides').onclick=e=>{const b=e.target.closest('.side');if(!b||SH)return;D.pick=+b.dataset.i;audio();if(ac&&ac.state==='suspended')ac.resume();tick(.2,2400);say(D.pick);renderSetup()};
 function fit(el,max,min){let f=max;el.style.fontSize=f+'px';while(f>min&&el.scrollWidth>el.clientWidth+1){f-=1;el.style.fontSize=f+'px'}}
 function fitTitle(el,max){fitLines(el,max,20,1);if(el.scrollHeight>parseFloat(el.style.fontSize)*1.12+2)fitLines(el,max,13,2)}
 function fitLines(el,max,min,lines){let f=max;el.style.fontSize=f+'px';while(f>min&&el.scrollHeight>f*1.12*lines+2){f-=1;el.style.fontSize=f+'px'}}
-$('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;D.frac=+c.dataset.f;renderSetup()};
-$('newDuel').onclick=()=>newDuel();
+$('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c||SH)return;D.frac=+c.dataset.f;renderSetup()};
+$('newDuel').onclick=()=>{if(!SH)newDuel()};
 $('setBack').onclick=()=>show('home');
-$('startBtn').onclick=()=>{if(D.pick<0||save.coins<1)return;audio();D.bet=betOf(D.frac);save.coins-=D.bet;save.played++;if(D.daily)save.dotd=dayKey();store();startRace()};
+$('startBtn').onclick=()=>{if(SH||D.pick<0||save.coins<1)return;audio();D.bet=betOf(D.frac);save.coins-=D.bet;save.played++;if(D.daily)save.dotd=dayKey();store();startRace()};
 
 // ---------- course ----------
 const cv=$('cv');let R=null,raf=0;
